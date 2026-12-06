@@ -1,9 +1,5 @@
 # Third-party notices
 
-## Original visual assets
-
-`assets/forest/night-forest.png` is an original forest panorama and `assets/forest/tree-atlas.png` is an original spruce, pine, and birch sprite sheet, generated with ChatGPT image generation specifically for this site. They are bundled locally and arranged as a randomized Three.js scene.
-
 ## Three.js r187
 
 Three.js is downloaded from the official [r187 release](https://github.com/mrdoob/three.js/tree/r187) into the Pages build. The build verifies the upstream Git blob IDs before publishing, and serves the files locally from this site. Copyright 2010–2026 Three.js Authors. Distributed under the MIT license. No changes were made to the library.
