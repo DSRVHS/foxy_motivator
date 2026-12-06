@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17251d">
+  <meta name="description" content="Сказка «Лисёнок, который боялся, что не получится» — интерактивная книга.">
+  <title>Сказка про Лисёнка</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --leaf: #dce8d2;
+      --gold: #f0cd88;
+      --glass: rgba(14, 28, 20, .58);
+      --glass-line: rgba(255, 246, 221, .17);
+      --page-ratio: .70647;
+      --page-w: min(43vw, calc((100svh - 10rem) * var(--page-ratio)), 32rem);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      color: #fff8e9;
+      background:
+        radial-gradient(ellipse at 50% 40%, rgba(108, 139, 83, .3), transparent 45rem),
+        radial-gradient(ellipse at 50% 110%, rgba(190, 133, 71, .12), transparent 40rem),
+        linear-gradient(145deg, #102018 0%, #233d2c 52%, #111d17 100%);
+      font-family: Georgia, "Times New Roman", serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .14;
+      background-image: radial-gradient(rgba(255,255,255,.35) .5px, transparent .7px);
+      background-size: 7px 7px;
+      mask-image: linear-gradient(transparent, #000 20%, #000 85%, transparent);
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .reader {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      width: 100%;
+      height: 100svh;
+      min-height: 100dvh;
+      padding: max(.8rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(.7rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      isolation: isolate;
+    }
+    .topbar, .bottom {
+      position: relative;
+      z-index: 20;
+      width: min(100%, 76rem);
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+    .topbar { min-height: 3.25rem; }
+    .title {
+      min-width: 0;
+      color: var(--leaf);
+      text-shadow: 0 2px 18px rgba(0,0,0,.24);
+    }
+    .title small {
+      display: block;
+      margin-bottom: .12rem;
+      color: var(--gold);
+      font: 700 .63rem/1.2 system-ui, sans-serif;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .title h1 {
+      max-width: min(64vw, 35rem);
+      margin: 0;
+      overflow: hidden;
+      font-size: clamp(.85rem, 1.8vw, 1.15rem);
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .actions { display: flex; align-items: center; gap: .5rem; }
+    .icon-button, .nav-button, .download {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--glass-line);
+      color: #fff8e9;
+      background: var(--glass);
+      box-shadow: 0 .45rem 1.4rem rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.08);
+      backdrop-filter: blur(18px) saturate(130%);
+      -webkit-backdrop-filter: blur(18px) saturate(130%);
+      cursor: pointer;
+      transition: background .2s ease, border-color .2s ease, transform .2s ease, opacity .2s ease;
+    }
+    .icon-button:hover, .nav-button:hover:not(:disabled), .download:hover {
+      border-color: rgba(255, 225, 163, .48);
+      background: rgba(45, 70, 49, .82);
+      transform: translateY(-1px);
+    }
+    .icon-button:focus-visible, .nav-button:focus-visible, .download:focus-visible, input:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+    .icon-button {
+      width: 2.7rem;
+      height: 2.7rem;
+      border-radius: 50%;
+      font: 500 1.05rem/1 system-ui, sans-serif;
+    }
+    .download {
+      width: 2.7rem;
+      height: 2.7rem;
+      border-radius: 50%;
+      text-decoration: none;
+      font: 500 .9rem/1 system-ui, sans-serif;
+    }
+    .stage {
+      position: relative;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      perspective: 1800px;
+      perspective-origin: center 45%;
+      touch-action: pan-y;
+    }
+    .book-shell {
+      width: calc(var(--page-w) * 2 + 1.2rem);
+      height: calc(var(--page-w) / var(--page-ratio) + 1.2rem);
+      display: grid;
+      place-items: center;
+      touch-action: pan-y;
+    }
+    .book {
+      position: relative;
+      width: calc(var(--page-w) * 2);
+      height: calc(var(--page-w) / var(--page-ratio));
+      transform-style: preserve-3d;
+      border-radius: .24rem .75rem .75rem .24rem;
+      filter: drop-shadow(0 1.8rem 1.9rem rgba(0,0,0,.42));
+      touch-action: pan-y;
+      cursor: grab;
+    }
+    .book.is-dragging { cursor: grabbing; }
+    .book::before {
+      content: "";
+      position: absolute;
+      inset: .35% 0;
+      z-index: -2;
+      border-radius: .25rem .75rem .75rem .25rem;
+      background:
+        linear-gradient(90deg, #9d8254 0%, #eee0b9 2%, #fff7e2 4%, #fff7e2 48.8%, #8e744d 50%, #fff7e2 51.2%, #fff7e2 96%, #e1cc9a 98%, #91744a 100%);
+      box-shadow: 0 .55rem .35rem rgba(0,0,0,.26), 0 1.4rem .8rem rgba(0,0,0,.2);
+    }
+    .page, .face {
+      position: absolute;
+      inset-block: 0;
+      width: 50%;
+      overflow: hidden;
+      background: #f7edcf;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .page img, .face img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+    .page.left {
+      left: 0;
+      border-radius: .55rem .08rem .08rem .4rem;
+      box-shadow: inset -.85rem 0 1rem rgba(31,21,8,.12), inset 0 0 1.25rem rgba(58,37,13,.08);
+    }
+    .page.right {
+      right: 0;
+      border-radius: .08rem .55rem .4rem .08rem;
+      box-shadow: inset .85rem 0 1rem rgba(31,21,8,.12), inset 0 0 1.25rem rgba(58,37,13,.08);
+    }
+    .page.blank {
+      background:
+        linear-gradient(90deg, rgba(77,50,15,.12), transparent 17%),
+        repeating-linear-gradient(0deg, rgba(104,74,29,.025) 0 1px, transparent 1px 4px),
+        #f7edcf;
+    }
+    .book.is-cover::before {
+      background: linear-gradient(90deg, #bba06c, #fff4d8 5%, #fff4d8 94%, #ac8d59);
+    }
+    .book.is-cover .left { visibility: hidden; }
+    .book.is-cover .right { left: 25%; right: auto; width: 50%; }
+    .book.is-cover .right img { box-shadow: 0 0 2rem rgba(0,0,0,.2); }
+    .flip-sheet {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      z-index: 5;
+      display: none;
+      width: 50%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transform-origin: left center;
+      will-change: transform;
+      pointer-events: none;
+    }
+    .flip-sheet.active { display: block; }
+    .flip-sheet.backwards {
+      left: 0;
+      transform-origin: right center;
+    }
+    .face { inset: 0; width: 100%; border-radius: .08rem .55rem .4rem .08rem; }
+    .face.back {
+      transform: rotateY(180deg);
+      border-radius: .55rem .08rem .08rem .4rem;
+    }
+    .flip-sheet.backwards .face.front { border-radius: .55rem .08rem .08rem .4rem; }
+    .flip-sheet.backwards .face.back { border-radius: .08rem .55rem .4rem .08rem; }
+    .bottom {
+      flex-direction: column;
+      justify-content: center;
+      gap: .55rem;
+      padding-top: .25rem;
+    }
+    .navigation {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .38rem;
+      border: 1px solid var(--glass-line);
+      border-radius: 999px;
+      background: var(--glass);
+      box-shadow: 0 .7rem 1.8rem rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.08);
+      backdrop-filter: blur(20px) saturate(135%);
+      -webkit-backdrop-filter: blur(20px) saturate(135%);
+    }
+    .nav-button {
+      width: 2.7rem;
+      height: 2.7rem;
+      border-radius: 50%;
+      font: 400 1.6rem/1 system-ui, sans-serif;
+    }
+    .nav-button:disabled { opacity: .34; cursor: default; }
+    .counter {
+      display: grid;
+      grid-template-columns: auto minmax(4rem, 9.5rem) auto;
+      align-items: center;
+      gap: .75rem;
+      min-width: 12.5rem;
+    }
+    .counter-label {
+      min-width: 4.2rem;
+      color: #fff7e6;
+      text-align: center;
+      white-space: nowrap;
+      font: 600 .68rem/1.2 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .counter input[type="range"] {
+      width: 100%;
+      height: 1rem;
+      margin: 0;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .counter input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 9px;
+      background: rgba(255,248,233,.34);
+    }
+    .counter input[type="range"]::-moz-range-track {
+      height: 2px;
+      border-radius: 9px;
+      background: rgba(255,248,233,.34);
+    }
+    .counter input[type="range"]::-webkit-slider-thumb {
+      width: .72rem;
+      height: .72rem;
+      margin-top: -.31rem;
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 .65rem rgba(240,205,136,.5);
+    }
+    .counter input[type="range"]::-moz-range-thumb {
+      width: .66rem;
+      height: .66rem;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 .65rem rgba(240,205,136,.5);
+    }
+    .credits {
+      margin: 0;
+      color: rgba(255,248,233,.64);
+      text-align: center;
+      font: 500 .66rem/1.35 system-ui, sans-serif;
+    }
+    .credits a {
+      color: #f0cd88;
+      text-decoration-color: rgba(240,205,136,.42);
+      text-underline-offset: .17em;
+    }
+    .credits a:hover, .credits a:focus-visible { color: #fff7e6; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    @media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
+      :root { --page-w: min(86vw, calc((100svh - 10.3rem) * var(--page-ratio)), 33rem); }
+      .reader {
+        grid-template-rows: auto minmax(0,1fr) auto;
+        padding-inline: max(.75rem, env(safe-area-inset-left)) max(.75rem, env(safe-area-inset-right));
+      }
+      .topbar { min-height: 2.75rem; }
+      .title small { font-size: .56rem; }
+      .title h1 { max-width: 57vw; font-size: .84rem; }
+      .actions { gap: .35rem; }
+      .icon-button, .download { width: 2.42rem; height: 2.42rem; }
+      .book-shell { width: calc(var(--page-w) + .75rem); height: calc(var(--page-w) / var(--page-ratio) + .75rem); }
+      .book {
+        width: var(--page-w);
+        height: calc(var(--page-w) / var(--page-ratio));
+        border-radius: .4rem .65rem .65rem .4rem;
+      }
+      .book::before {
+        inset: .2% -.5%;
+        background: linear-gradient(90deg, #c0a472, #fff4d8 4%, #fff4d8 94%, #aa8d5d);
+      }
+      .page.left { display: none; }
+      .page.right, .book.is-cover .right {
+        left: 0;
+        right: auto;
+        width: 100%;
+        border-radius: .4rem .65rem .65rem .4rem;
+        box-shadow: inset .45rem 0 .8rem rgba(31,21,8,.09);
+      }
+      .flip-sheet, .flip-sheet.backwards { left: 0; width: 100%; }
+      .flip-sheet { transform-origin: left center; }
+      .flip-sheet.backwards { transform-origin: right center; }
+      .face, .face.back, .flip-sheet.backwards .face.front, .flip-sheet.backwards .face.back {
+        border-radius: .4rem .65rem .65rem .4rem;
+      }
+      .bottom { gap: .45rem; padding-bottom: max(.15rem, env(safe-area-inset-bottom)); }
+      .navigation { gap: .35rem; padding: .28rem; }
+      .nav-button { width: 2.5rem; height: 2.5rem; }
+      .counter { grid-template-columns: auto minmax(3.2rem, 21vw) auto; gap: .38rem; min-width: 10.8rem; }
+      .counter-label { min-width: 3.55rem; font-size: .62rem; }
+      .credits { max-width: calc(100vw - 1.25rem); font-size: .58rem; }
+    }
+    @media (max-height: 540px) and (orientation: landscape) {
+      :root { --page-w: min(43vw, calc((100svh - 7rem) * var(--page-ratio)), 27rem); }
+      .reader { padding-block: .35rem; }
+      .topbar { min-height: 2.2rem; }
+      .title small { display: none; }
+      .icon-button, .download, .nav-button { width: 2.25rem; height: 2.25rem; }
+      .bottom { gap: .3rem; padding-top: 0; }
+      .credits { font-size: .57rem; }
+      @media (max-width: 760px) {
+        :root { --page-w: min(42vw, calc((100svh - 6.7rem) * var(--page-ratio))); }
+        .book-shell { width: calc(var(--page-w) * 2 + .75rem); }
+        .page.left { display: block; }
+        .page.right, .book.is-cover .right { left: auto; right: 0; width: 50%; }
+        .book.is-cover .left { visibility: visible; }
+        .flip-sheet, .flip-sheet.backwards { left: 50%; width: 50%; }
+        .flip-sheet.backwards { left: 0; }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="reader" id="reader">
+    <header class="topbar">
+      <div class="title">
+        <small>Интерактивная сказка</small>
+        <h1>Лисёнок, который боялся, что не получится</h1>
+      </div>
+      <div class="actions">
+        <a class="download" href="book.pdf" download aria-label="Скачать книгу в PDF" title="Скачать PDF">↓</a>
+        <button class="icon-button" id="fullscreen" type="button" aria-label="На весь экран" title="На весь экран">⛶</button>
+      </div>
+    </header>
+
+    <section class="stage" aria-label="Книга">
+      <div class="book-shell">
+        <div class="book is-cover" id="book" role="group" aria-roledescription="интерактивная книга" aria-label="Обложка. Перетащите страницу влево, чтобы открыть книгу.">
+          <div class="page left blank" id="leftPage"></div>
+          <div class="page right" id="rightPage"></div>
+          <div class="flip-sheet" id="flipSheet" aria-hidden="true">
+            <div class="face front"><img id="frontImage" alt=""></div>
+            <div class="face back"><img id="backImage" alt=""></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="bottom">
+      <nav class="navigation" aria-label="Навигация по книге">
+        <button class="nav-button" id="previous" type="button" aria-label="Назад" title="Назад">‹</button>
+        <div class="counter">
+          <span class="counter-label" id="pageLabel">Обложка</span>
+          <input id="pageRange" type="range" min="0" max="10" value="0" aria-label="Перейти к развороту">
+          <span class="counter-label" id="pageTotal">20 стр.</span>
+        </div>
+        <button class="nav-button" id="next" type="button" aria-label="Вперёд" title="Вперёд">›</button>
+      </nav>
+      <p class="credits">
+        Автор: <a href="https://www.instagram.com/ladyserebrennikova/" target="_blank" rel="noopener noreferrer">@ladyserebrennikova</a>
+        <span aria-hidden="true">·</span>
+        Иллюстратор: <a href="https://www.instagram.com/bolshaya.kapuva/" target="_blank" rel="noopener noreferrer">@bolshaya.kapuva</a>
+      </p>
+    </footer>
+    <p class="sr-only" id="announcement" aria-live="polite"></p>
+  </main>
+
+  <script>
+    (() => {
+      const PAGE_COUNT = 20;
+      const BOOK_TITLE = 'Сказка про Лисёнка, который боялся, что не получится';
+      const pageUrl = (page) => 'pages/' + String(page).padStart(2, '0') + '.jpg';
+      const book = document.querySelector('#book');
+      const leftPage = document.querySelector('#leftPage');
+      const rightPage = document.querySelector('#rightPage');
+      const sheet = document.querySelector('#flipSheet');
+      const frontImage = document.querySelector('#frontImage');
+      const backImage = document.querySelector('#backImage');
+      const previousButton = document.querySelector('#previous');
+      const nextButton = document.querySelector('#next');
+      const pageRange = document.querySelector('#pageRange');
+      const pageLabel = document.querySelector('#pageLabel');
+      const announcement = document.querySelector('#announcement');
+      const fullscreen = document.querySelector('#fullscreen');
+      const singlePageQuery = window.matchMedia('(max-width: 760px), (max-width: 900px) and (orientation: portrait)');
+      const imageCache = new Map();
+
+      let singlePage = singlePageQuery.matches;
+      let position = 0;
+      let turn = null;
+      let pointer = null;
+      let tapTimer = 0;
+      let renderToken = 0;
+
+      function maxPosition() {
+        return singlePage ? PAGE_COUNT - 1 : Math.ceil((PAGE_COUNT - 1) / 2);
+      }
+      function pageForPosition(value) {
+        if (singlePage) return value;
+        if (value === 0) return 0;
+        return Math.min(PAGE_COUNT - 1, 1 + (value - 1) * 2);
+      }
+      function pagesAt(value) {
+        if (singlePage) return { left: null, right: value };
+        if (value === 0) return { left: null, right: 0 };
+        const left = 1 + (value - 1) * 2;
+        return { left: left < PAGE_COUNT ? left : null, right: left + 1 < PAGE_COUNT ? left + 1 : null };
+      }
+      function loadPage(number) {
+        if (number === null || number < 0 || number >= PAGE_COUNT) return Promise.resolve(null);
+        if (!imageCache.has(number)) {
+          imageCache.set(number, new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => {
+              if (image.decode) image.decode().then(() => resolve(image.src)).catch(() => resolve(image.src));
+              else resolve(image.src);
+            };
+            image.onerror = reject;
+            image.src = pageUrl(number);
+            if (image.complete && image.naturalWidth) resolve(image.src);
+          }));
+        }
+        return imageCache.get(number);
+      }
+      function makeImage(number, label) {
+        if (number === null) return null;
+        const image = document.createElement('img');
+        image.src = pageUrl(number);
+        image.alt = label;
+        image.decoding = 'async';
+        image.draggable = false;
+        return image;
+      }
+      function setSlot(element, number, label) {
+        element.replaceChildren();
+        element.classList.toggle('blank', number === null);
+        const image = makeImage(number, label);
+        if (image) element.append(image);
+      }
+      function clearSheet() {
+        sheet.className = 'flip-sheet';
+        sheet.style.removeProperty('transform');
+        sheet.style.removeProperty('transition');
+        frontImage.removeAttribute('src');
+        backImage.removeAttribute('src');
+      }
+      function updateControls() {
+        const max = maxPosition();
+        pageRange.max = String(max);
+        pageRange.value = String(position);
+        previousButton.disabled = position === 0 || Boolean(turn);
+        nextButton.disabled = position >= max || Boolean(turn);
+        const pages = pagesAt(position);
+        if (position === 0) pageLabel.textContent = 'Обложка';
+        else if (singlePage) pageLabel.textContent = 'Страница ' + (position + 1);
+        else pageLabel.textContent = ((pages.left + 1) + '–' + (pages.right === null ? 'конец' : pages.right + 1));
+      }
+      function render() {
+        const token = ++renderToken;
+        const pages = pagesAt(position);
+        const cover = position === 0;
+        book.classList.toggle('is-cover', cover && !singlePage);
+        const left = singlePage ? null : pages.left;
+        const right = pages.right;
+        Promise.all([loadPage(left), loadPage(right)]).then(() => {
+          if (token !== renderToken) return;
+          setSlot(leftPage, left, left === null ? '' : 'Страница ' + (left + 1));
+          setSlot(rightPage, right, right === null ? '' : 'Страница ' + (right + 1));
+          updateControls();
+          const description = position === 0
+            ? 'Обложка. Перетащите страницу влево, чтобы открыть книгу.'
+            : 'Страница ' + (pageForPosition(position) + 1) + ' из ' + PAGE_COUNT + '. Перетащите, чтобы перелистнуть.';
+          book.setAttribute('aria-label', description);
+        }).catch(() => {
+          announcement.textContent = 'Не удалось загрузить страницу книги.';
+        });
+        updateControls();
+      }
+      function flipPages(direction, value) {
+        const before = pagesAt(position);
+        const after = pagesAt(value);
+        if (direction === 'forward') {
+          return { front: singlePage ? before.right : before.right, back: singlePage ? after.right : after.left };
+        }
+        return { front: singlePage ? before.right : before.left, back: singlePage ? after.right : after.right };
+      }
+      async function prepareTurn(direction, progress) {
+        if (turn || (direction === 'forward' && position >= maxPosition()) || (direction === 'backward' && position <= 0)) return null;
+        const destination = position + (direction === 'forward' ? 1 : -1);
+        const pair = flipPages(direction, destination);
+        const active = { direction, destination, progress, ready: false, ended: false, commit: false };
+        turn = active;
+        const [front, back] = await Promise.all([loadPage(pair.front), loadPage(pair.back)]);
+        if (turn !== active) return null;
+        frontImage.src = front || '';
+        backImage.src = back || '';
+        sheet.className = 'flip-sheet active' + (direction === 'backward' ? ' backwards' : '');
+        active.ready = true;
+        applyProgress(active, active.progress);
+        if (active.ended) finishTurn(active, active.commit);
+        return active;
+      }
+      function applyProgress(active, progress) {
+        if (!active.ready || turn !== active) return;
+        active.progress = Math.max(0, Math.min(1, progress));
+        const angle = 180 * active.progress * (active.direction === 'forward' ? -1 : 1);
+        sheet.style.transform = 'rotateY(' + angle + 'deg)';
+      }
+      function finishTurn(active, commit) {
+        if (turn !== active) return;
+        active.ended = true;
+        active.commit = commit;
+        if (!active.ready) return;
+        sheet.style.transition = 'transform 430ms cubic-bezier(.22,.7,.2,1)';
+        sheet.style.transform = 'rotateY(' + (commit ? (active.direction === 'forward' ? -180 : 180) : 0) + 'deg)';
+        const done = (event) => {
+          if (event && event.target !== sheet) return;
+          sheet.removeEventListener('transitionend', done);
+          if (turn !== active) return;
+          if (commit) position = active.destination;
+          turn = null;
+          clearSheet();
+          render();
+        };
+        sheet.addEventListener('transitionend', done);
+        window.setTimeout(() => done(), 520);
+      }
+      function go(direction) {
+        if (turn) return;
+        const progress = 0;
+        const pending = prepareTurn(direction, progress);
+        if (pending && typeof pending.then === 'function') pending.then((active) => {
+          if (active) finishTurn(active, true);
+        });
+      }
+      function seek(value) {
+        if (turn) return;
+        const nextPosition = Math.max(0, Math.min(maxPosition(), Number(value)));
+        if (!Number.isFinite(nextPosition) || nextPosition === position) return;
+        const pages = pagesAt(nextPosition);
+        Promise.all([loadPage(pages.left), loadPage(pages.right)]).then(() => {
+          position = nextPosition;
+          render();
+          announcement.textContent = position === 0 ? BOOK_TITLE + '. Обложка.' : 'Страница ' + (pageForPosition(position) + 1);
+        });
+      }
+
+      previousButton.addEventListener('click', () => go('backward'));
+      nextButton.addEventListener('click', () => go('forward'));
+      pageRange.addEventListener('input', (event) => seek(event.currentTarget.value));
+
+      book.addEventListener('pointerdown', (event) => {
+        if (!event.isPrimary || turn || event.target.closest('button, a')) return;
+        pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, moved: false, direction: null, active: null };
+        book.setPointerCapture(event.pointerId);
+      });
+      book.addEventListener('pointermove', (event) => {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        pointer.dx = event.clientX - pointer.x;
+        if (Math.abs(pointer.dx) > 8) pointer.moved = true;
+        if (!pointer.moved) return;
+        const direction = pointer.dx < 0 ? 'forward' : 'backward';
+        const destinationAllowed = direction === 'forward' ? position < maxPosition() : position > 0;
+        if (!destinationAllowed) return;
+        const width = Math.max(1, book.getBoundingClientRect().width / (singlePage ? 1 : 2));
+        if (!pointer.active && !turn) {
+          const progress = Math.min(1, Math.abs(pointer.dx) / width);
+          pointer.direction = direction;
+          pointer.active = prepareTurn(direction, progress);
+        }
+        if (pointer.direction !== direction) return;
+        const progress = Math.min(1, Math.abs(pointer.dx) / width);
+        if (turn) applyProgress(turn, progress);
+        event.preventDefault();
+      });
+      book.addEventListener('pointerup', (event) => {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        const current = pointer;
+        pointer = null;
+        if (!current.moved) {
+          const bounds = book.getBoundingClientRect();
+          const localX = event.clientX - bounds.left;
+          window.clearTimeout(tapTimer);
+          tapTimer = window.setTimeout(() => go(localX < bounds.width / 2 ? 'backward' : 'forward'), 100);
+          return;
+        }
+        const activePromise = current.active;
+        if (!activePromise) return;
+        const width = Math.max(1, book.getBoundingClientRect().width / (singlePage ? 1 : 2));
+        const progress = Math.min(1, Math.abs(current.dx) / width);
+        activePromise.then((active) => {
+          if (active) {
+            applyProgress(active, progress);
+            finishTurn(active, progress > .24);
+          }
+        });
+      });
+      book.addEventListener('pointercancel', () => {
+        if (!pointer) return;
+        const activePromise = pointer.active;
+        pointer = null;
+        if (activePromise) activePromise.then((active) => { if (active) finishTurn(active, false); });
+      });
+      book.addEventListener('lostpointercapture', () => {
+        if (!pointer) return;
+        const activePromise = pointer.active;
+        pointer = null;
+        if (activePromise) activePromise.then((active) => { if (active) finishTurn(active, false); });
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowRight' || event.key === 'PageDown') { event.preventDefault(); go('forward'); }
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go('backward'); }
+        if (event.key === 'Home') { event.preventDefault(); seek(0); }
+        if (event.key === 'End') { event.preventDefault(); seek(maxPosition()); }
+        if (event.key.toLowerCase() === 'f') fullscreen.click();
+      });
+      fullscreen.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.documentElement.requestFullscreen();
+        } catch (_) {}
+      });
+      document.addEventListener('fullscreenchange', () => {
+        fullscreen.textContent = document.fullscreenElement ? '×' : '⛶';
+        fullscreen.title = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
+        fullscreen.setAttribute('aria-label', fullscreen.title);
+      });
+      singlePageQuery.addEventListener('change', (event) => {
+        if (event.matches === singlePage) return;
+        const currentPage = pageForPosition(position);
+        singlePage = event.matches;
+        position = singlePage ? currentPage : (currentPage === 0 ? 0 : Math.ceil(currentPage / 2));
+        turn = null;
+        clearSheet();
+        render();
+      });
+
+      loadPage(0).then(render).catch(() => render());
+      loadPage(1).catch(() => {});
+      loadPage(2).catch(() => {});
+      for (let page = 3; page < PAGE_COUNT; page += 1) {
+        window.setTimeout(() => loadPage(page).catch(() => {}), page * 90);
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>
