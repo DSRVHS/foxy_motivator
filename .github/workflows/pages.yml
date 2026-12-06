@@ -17,6 +17,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Bundle local Three.js and ambient sounds
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vendor/three assets/audio
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/mrdoob/three.js/r187/build/three.core.js" -o vendor/three/three.core.js
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/mrdoob/three.js/r187/build/three.module.js" -o vendor/three/three.module.js
+          test "$(git hash-object vendor/three/three.core.js)" = "0ee9b6d588348c3177b91d6093cfe8b167778db8"
+          test "$(git hash-object vendor/three/three.module.js)" = "4dc5bcedc5dc72dabb37a3da0a98bbaa05321a8a"
+          curl -fsSL --retry 3 "https://upload.wikimedia.org/wikipedia/commons/0/0a/20090610_0_ambience.ogg" -o assets/audio/night-forest.ogg
+          curl -fsSL --retry 3 "https://upload.wikimedia.org/wikipedia/commons/b/b1/Campfire_sound_ambience.ogg" -o assets/audio/campfire.ogg
+          printf '%s  %s\n' "981f161f9e1a5749bf5da8e37c7f37b892afe7cc" "assets/audio/night-forest.ogg" | sha1sum --check
+          printf '%s  %s\n' "17eb9ec419bc0f02148bca8c27472bb696ece1e2" "assets/audio/campfire.ogg" | sha1sum --check
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:

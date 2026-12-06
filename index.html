@@ -3,32 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e9e7df">
+  <meta name="theme-color" content="#07170f">
   <meta name="description" content="Иллюстрированная сказка «Лисёнок, который боялся, что не получится».">
   <title>Лисёнок — иллюстрированная сказка</title>
   <style>
     :root {
-      color-scheme: light;
-      --ink: #232821;
-      --muted: #73756d;
-      --olive: #59614c;
+      color-scheme: dark;
+      --ink: #f3f1e7;
+      --muted: rgba(235, 238, 220, .66);
+      --olive: #c4cba9;
       --paper: #f8f5ed;
-      --glass: rgba(31, 36, 31, .76);
-      --line: rgba(255,255,255,.16);
+      --glass: rgba(8, 24, 17, .68);
+      --line: rgba(225, 235, 213, .17);
       --page-ratio: .70647;
     }
     * { box-sizing: border-box; }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body {
+      position: relative;
       color: var(--ink);
-      background:
-        radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.72), transparent 58%),
-        linear-gradient(135deg, #efede6 0%, #e6e3da 52%, #eeece5 100%);
+      background: #06120d;
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
     button, input, a { font: inherit; }
+    .forest-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 62%, rgba(18, 54, 35, .58), transparent 54%),
+        radial-gradient(ellipse at 72% 14%, rgba(25, 45, 37, .38), transparent 40%),
+        linear-gradient(180deg, #07120f 0%, #08170f 58%, #07120d 100%);
+    }
     .reader {
+      position: relative;
+      z-index: 1;
       width: 100%;
       height: 100svh;
       min-height: 100dvh;
@@ -72,9 +86,9 @@
       place-items: center;
       width: 29px;
       height: 29px;
-      border: 1px solid rgba(89,97,76,.28);
+      border: 1px solid rgba(225,235,213,.24);
       border-radius: 50%;
-      color: #885e3d;
+      color: #dfc58e;
       font: 600 15px/1 Georgia, serif;
     }
     .heading {
@@ -84,7 +98,7 @@
     .heading h1 {
       margin: 0;
       overflow: hidden;
-      color: #282c25;
+      color: #f3f1e7;
       font: 500 clamp(15px, 1.55vw, 21px)/1.15 Georgia, "Times New Roman", serif;
       letter-spacing: -.025em;
       text-overflow: ellipsis;
@@ -92,7 +106,7 @@
     }
     .heading p {
       margin: 4px 0 0;
-      color: #77786f;
+      color: rgba(235,238,220,.62);
       font-size: 9px;
       font-weight: 650;
       letter-spacing: .18em;
@@ -112,11 +126,11 @@
       min-width: 42px;
       height: 40px;
       padding: 0 13px;
-      border: 1px solid rgba(35,40,33,.12);
+      border: 1px solid rgba(226,235,219,.17);
       border-radius: 999px;
-      color: #45483f;
-      background: rgba(255,255,255,.38);
-      box-shadow: 0 5px 16px rgba(48,46,38,.04), inset 0 1px rgba(255,255,255,.72);
+      color: #eff0e5;
+      background: rgba(8,25,17,.47);
+      box-shadow: 0 8px 24px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.12);
       text-decoration: none;
       font-size: 11px;
       font-weight: 650;
@@ -129,14 +143,103 @@
     .tool:hover {
       transform: translateY(-1px);
       border-color: rgba(35,40,33,.24);
-      background: rgba(255,255,255,.72);
+      background: rgba(31,61,44,.78);
     }
-    .tool:focus-visible, .nav-button:focus-visible, .page-range:focus-visible, .credit a:focus-visible {
-      outline: 2px solid #8a7353;
+    .tool:focus-visible, .nav-button:focus-visible, .page-range:focus-visible, .credit a:focus-visible, .sound-credit a:focus-visible {
+      outline: 2px solid #d5c28d;
       outline-offset: 3px;
     }
     .tool svg { width: 15px; height: 15px; flex: none; }
-    .tool.pdf { color: #3d4738; }
+    .tool.pdf { color: #e4d7ab; }
+    .tools { position: relative; }
+    .sound-panel {
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      z-index: 50;
+      width: min(310px, calc(100vw - 24px));
+      padding: 15px 16px 13px;
+      border: 1px solid rgba(225,235,213,.17);
+      border-radius: 18px;
+      color: #f0f0e5;
+      background: rgba(7,22,15,.88);
+      box-shadow: 0 18px 48px rgba(0,0,0,.35), inset 0 1px rgba(255,255,255,.08);
+      backdrop-filter: blur(24px) saturate(125%);
+      -webkit-backdrop-filter: blur(24px) saturate(125%);
+    }
+    .sound-panel[hidden] { display: none; }
+    .sound-panel-title {
+      margin: 0 0 7px;
+      color: #e6dfc3;
+      font: 500 15px/1.2 Georgia, "Times New Roman", serif;
+    }
+    .sound-row {
+      padding: 11px 0 9px;
+      border-top: 1px solid rgba(232,237,221,.1);
+    }
+    .sound-toggle {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      gap: 9px;
+      padding: 0;
+      border: 0;
+      color: #eff0e5;
+      background: transparent;
+      text-align: left;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .sound-toggle:focus-visible, .sound-panel input:focus-visible {
+      outline: 2px solid #d5c28d;
+      outline-offset: 3px;
+    }
+    .sound-dot {
+      width: 8px;
+      height: 8px;
+      flex: none;
+      border: 1px solid rgba(227,232,210,.55);
+      border-radius: 50%;
+      background: rgba(227,232,210,.12);
+      transition: background .2s ease, box-shadow .2s ease;
+    }
+    .sound-toggle[aria-pressed="true"] .sound-dot {
+      border-color: #dbd3a5;
+      background: #dbd3a5;
+      box-shadow: 0 0 12px rgba(219,211,165,.65);
+    }
+    .sound-state {
+      margin-left: auto;
+      color: rgba(231,235,219,.56);
+      font-size: 9px;
+      letter-spacing: .04em;
+    }
+    .sound-volume-label {
+      display: flex;
+      justify-content: space-between;
+      margin: 9px 0 6px 17px;
+      color: rgba(231,235,219,.55);
+      font-size: 9px;
+    }
+    .sound-volume {
+      display: block;
+      width: calc(100% - 17px);
+      height: 16px;
+      margin: 0 0 0 17px;
+      accent-color: #c9c69d;
+      cursor: pointer;
+    }
+    .sound-credit {
+      margin: 8px 0 0;
+      color: rgba(231,235,219,.5);
+      font-size: 8px;
+      line-height: 1.55;
+    }
+    .sound-credit a {
+      color: #d8d8ba;
+      text-underline-offset: 2px;
+    }
+
     .stage {
       position: relative;
       display: grid;
@@ -152,7 +255,7 @@
       max-width: 100%;
       max-height: 100%;
       place-items: center;
-      filter: drop-shadow(0 26px 28px rgba(41,36,26,.17)) drop-shadow(0 5px 7px rgba(41,36,26,.12));
+      filter: drop-shadow(0 28px 42px rgba(0,0,0,.42)) drop-shadow(0 6px 12px rgba(0,0,0,.28));
     }
     .book-mount::before {
       content: "";
@@ -212,7 +315,7 @@
       display: grid;
       justify-items: center;
       gap: 14px;
-      color: #686b60;
+      color: rgba(239,235,218,.8);
       font: 600 10px/1 system-ui, sans-serif;
       letter-spacing: .16em;
       text-transform: uppercase;
@@ -222,8 +325,8 @@
     .loader-ring {
       width: 32px;
       height: 32px;
-      border: 1px solid rgba(74,82,63,.18);
-      border-top-color: #687250;
+      border: 1px solid rgba(228,232,210,.16);
+      border-top-color: #c8c69a;
       border-radius: 50%;
       animation: spin .75s linear infinite;
     }
@@ -322,18 +425,18 @@
     }
     .credit {
       margin: 0;
-      color: #77786f;
+      color: rgba(234,236,220,.62);
       text-align: center;
       font: 500 10px/1.3 system-ui, sans-serif;
       letter-spacing: .01em;
     }
     .credit a {
-      color: #505844;
+      color: #d7d9bb;
       font-weight: 650;
-      text-decoration-color: rgba(80,88,68,.32);
+      text-decoration-color: rgba(215,217,187,.36);
       text-underline-offset: 2px;
     }
-    .credit a:hover { color: #8a5f3d; }
+    .credit a:hover { color: #eddaa9; }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -420,6 +523,7 @@
   </style>
 </head>
 <body>
+  <canvas class="forest-canvas" id="forestCanvas" aria-hidden="true"></canvas>
   <main class="reader" id="reader">
     <header class="topbar">
       <div class="edition" aria-label="Иллюстрированное издание">
@@ -438,6 +542,31 @@
         <button class="tool" id="fullscreen" type="button" aria-label="На весь экран" title="На весь экран">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7.25 3.25h-4v4m9.5-4h4v4m0 5.5v4h-4m-5.5 0h-4v-4" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
+        <button class="tool" id="soundMenu" type="button" aria-label="Открыть настройки звука" title="Звуки" aria-expanded="false" aria-controls="soundPanel">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 8v4h3.1l4.4 3.3V4.7L6.1 8H3Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M13.2 7.1a4.1 4.1 0 0 1 0 5.8m2.2-8a7.1 7.1 0 0 1 0 10.2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+        </button>
+        <section class="sound-panel" id="soundPanel" aria-label="Звуки ночного леса" hidden>
+          <p class="sound-panel-title">Атмосфера ночного леса</p>
+          <div class="sound-row">
+            <button class="sound-toggle" id="forestToggle" type="button" aria-pressed="false" aria-label="Включить звук леса">
+              <span class="sound-dot" aria-hidden="true"></span>
+              <span>Ночной лес</span>
+              <span class="sound-state" id="forestState">Выкл.</span>
+            </button>
+            <label class="sound-volume-label" for="forestVolume"><span>Громкость</span><span id="forestVolumeLabel">18%</span></label>
+            <input class="sound-volume" id="forestVolume" type="range" min="0" max="100" step="1" value="18" aria-label="Громкость ночного леса">
+          </div>
+          <div class="sound-row">
+            <button class="sound-toggle" id="fireToggle" type="button" aria-pressed="false" aria-label="Включить звук костра">
+              <span class="sound-dot" aria-hidden="true"></span>
+              <span>Костёр</span>
+              <span class="sound-state" id="fireState">Выкл.</span>
+            </button>
+            <label class="sound-volume-label" for="fireVolume"><span>Громкость</span><span id="fireVolumeLabel">22%</span></label>
+            <input class="sound-volume" id="fireVolume" type="range" min="0" max="100" step="1" value="22" aria-label="Громкость костра">
+          </div>
+          <p class="sound-credit">Лес: nille · public domain. Костёр: <a href="https://freesound.org/people/Glaneur%20de%20sons/sounds/29727/" target="_blank" rel="noopener noreferrer">Glaneur de sons · CC BY 3.0</a>.</p>
+        </section>
       </div>
     </header>
 
@@ -473,7 +602,11 @@
     </footer>
     <p class="sr-only" id="announcement" aria-live="polite"></p>
   </main>
+  <audio id="forestAudio" preload="none" loop src="assets/audio/night-forest.ogg" aria-hidden="true"></audio>
+  <audio id="fireAudio" preload="none" loop src="assets/audio/campfire.ogg" aria-hidden="true"></audio>
 
+  <script src="ambient.js"></script>
+  <script type="module" src="forest.js"></script>
   <script src="vendor/jquery-1.10.2.min.js"></script>
   <script src="vendor/turn.min.js"></script>
   <script>
