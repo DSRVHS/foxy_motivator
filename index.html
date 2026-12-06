@@ -229,6 +229,12 @@
       accent-color: #c9c69d;
       cursor: pointer;
     }
+    .sound-browser-note {
+      margin: 9px 0 0;
+      color: rgba(231,235,219,.48);
+      font-size: 8px;
+      line-height: 1.45;
+    }
     .sound-credit {
       margin: 8px 0 0;
       color: rgba(231,235,219,.5);
@@ -548,23 +554,24 @@
         <section class="sound-panel" id="soundPanel" aria-label="Звуки ночного леса" hidden>
           <p class="sound-panel-title">Атмосфера ночного леса</p>
           <div class="sound-row">
-            <button class="sound-toggle" id="forestToggle" type="button" aria-pressed="false" aria-label="Включить звук леса">
+            <button class="sound-toggle" id="forestToggle" type="button" aria-pressed="true" aria-label="Выключить звук леса">
               <span class="sound-dot" aria-hidden="true"></span>
               <span>Ночной лес</span>
-              <span class="sound-state" id="forestState">Выкл.</span>
+              <span class="sound-state" id="forestState">Запуск…</span>
             </button>
-            <label class="sound-volume-label" for="forestVolume"><span>Громкость</span><span id="forestVolumeLabel">18%</span></label>
-            <input class="sound-volume" id="forestVolume" type="range" min="0" max="100" step="1" value="18" aria-label="Громкость ночного леса">
+            <label class="sound-volume-label" for="forestVolume"><span>Громкость</span><span id="forestVolumeLabel">5%</span></label>
+            <input class="sound-volume" id="forestVolume" type="range" min="0" max="100" step="1" value="5" aria-label="Громкость ночного леса">
           </div>
           <div class="sound-row">
-            <button class="sound-toggle" id="fireToggle" type="button" aria-pressed="false" aria-label="Включить звук костра">
+            <button class="sound-toggle" id="fireToggle" type="button" aria-pressed="true" aria-label="Выключить звук костра">
               <span class="sound-dot" aria-hidden="true"></span>
               <span>Костёр</span>
-              <span class="sound-state" id="fireState">Выкл.</span>
+              <span class="sound-state" id="fireState">Запуск…</span>
             </button>
-            <label class="sound-volume-label" for="fireVolume"><span>Громкость</span><span id="fireVolumeLabel">22%</span></label>
-            <input class="sound-volume" id="fireVolume" type="range" min="0" max="100" step="1" value="22" aria-label="Громкость костра">
+            <label class="sound-volume-label" for="fireVolume"><span>Громкость</span><span id="fireVolumeLabel">10%</span></label>
+            <input class="sound-volume" id="fireVolume" type="range" min="0" max="100" step="1" value="10" aria-label="Громкость костра">
           </div>
+          <p class="sound-browser-note">Если браузер блокирует автозапуск, звук включится при первом касании страницы.</p>
           <p class="sound-credit">Лес: nille · public domain. Костёр: <a href="https://freesound.org/people/Glaneur%20de%20sons/sounds/29727/" target="_blank" rel="noopener noreferrer">Glaneur de sons · CC BY 3.0</a>.</p>
         </section>
       </div>
@@ -602,8 +609,8 @@
     </footer>
     <p class="sr-only" id="announcement" aria-live="polite"></p>
   </main>
-  <audio id="forestAudio" preload="none" loop src="assets/audio/night-forest.ogg" aria-hidden="true"></audio>
-  <audio id="fireAudio" preload="none" loop src="assets/audio/campfire.ogg" aria-hidden="true"></audio>
+  <audio id="forestAudio" autoplay preload="none" playsinline loop src="assets/audio/night-forest.ogg" aria-hidden="true"></audio>
+  <audio id="fireAudio" autoplay preload="none" playsinline loop src="assets/audio/campfire.ogg" aria-hidden="true"></audio>
 
   <script src="ambient.js"></script>
   <script type="module" src="forest.js"></script>
@@ -691,10 +698,10 @@
         return Promise.all([warmPage(1, true), warmPage(2, true), warmPage(3, true), warmPage(4, false)]);
       }
 
-      function bookSize() {
+      function bookSize(requestedMode) {
         var compact = compactQuery.matches;
-        var mode = compact ? "single" : "double";
-        var factor = compact ? 1 : 2;
+        var mode = requestedMode || (compact ? "single" : "double");
+        var factor = mode === "single" ? 1 : 2;
         var availableWidth = Math.max(230, stage.clientWidth - (compact ? 12 : 54));
         var availableHeight = Math.max(250, stage.clientHeight - 14);
         var height = Math.floor(Math.min(availableHeight, availableWidth / (PAGE_RATIO * factor)));
@@ -728,7 +735,8 @@
       function resizeBook() {
         if (!initialized) return;
         var currentPage = Number($book.turn("page") || 1);
-        var size = bookSize();
+        var desiredMode = compactQuery.matches || currentPage === 1 ? "single" : "double";
+        var size = bookSize(desiredMode);
         if (size.mode !== displayMode) {
           $book.turn("display", size.mode);
           displayMode = size.mode;
@@ -744,7 +752,7 @@
       }
 
       function startBook() {
-        var size = bookSize();
+        var size = bookSize("single");
         bookElement.style.width = size.width + "px";
         bookElement.style.height = size.height + "px";
         $book.turn({
@@ -763,6 +771,13 @@
             },
             turned: function (event, page) {
               busy = false;
+              var desiredMode = compactQuery.matches || Number(page) === 1 ? "single" : "double";
+              if (desiredMode !== displayMode) {
+                var nextSize = bookSize(desiredMode);
+                $book.turn("display", desiredMode);
+                displayMode = desiredMode;
+                $book.turn("size", nextSize.width, nextSize.height);
+              }
               warmAround(page);
               updateControls(page);
             }
@@ -787,6 +802,13 @@
       function goToPage(page) {
         if (!initialized || busy) return;
         var target = Math.max(1, Math.min(PAGE_COUNT, Number(page)));
+        var desiredMode = compactQuery.matches || target === 1 ? "single" : "double";
+        if (desiredMode !== displayMode) {
+          var size = bookSize(desiredMode);
+          $book.turn("display", desiredMode);
+          displayMode = desiredMode;
+          $book.turn("size", size.width, size.height);
+        }
         $book.turn("page", target);
       }
 

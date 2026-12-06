@@ -13,7 +13,7 @@
       state: document.getElementById("forestState"),
       volume: document.getElementById("forestVolume"),
       volumeLabel: document.getElementById("forestVolumeLabel"),
-      defaultVolume: 18
+      initialVolume: 5
     },
     {
       key: "fire",
@@ -22,19 +22,64 @@
       state: document.getElementById("fireState"),
       volume: document.getElementById("fireVolume"),
       volumeLabel: document.getElementById("fireVolumeLabel"),
-      defaultVolume: 22
+      initialVolume: 10
     }
   ];
 
-  function storedVolume(key, fallback) {
-    try {
-      const saved = window.localStorage.getItem("storybook-volume-" + key);
-      if (saved === null) return fallback;
-      return Math.max(0, Math.min(100, Number(saved) || 0));
-    } catch (error) {
-      return fallback;
+  let waitingForGesture = false;
+
+  function setEnabled(row, enabled) {
+    row.button.setAttribute("aria-pressed", String(enabled));
+    row.button.setAttribute(
+      "aria-label",
+      (enabled ? "Выключить звук " : "Включить звук ") + (row.key === "forest" ? "леса" : "костра")
+    );
+    if (!enabled) {
+      row.audio.pause();
+      row.state.textContent = "Выкл.";
+    } else {
+      startSound(row);
     }
   }
+
+  async function startSound(row) {
+    if (row.button.getAttribute("aria-pressed") !== "true") return;
+    if (!row.audio.paused) {
+      row.state.textContent = "Вкл.";
+      return;
+    }
+    try {
+      await row.audio.play();
+      row.state.textContent = "Вкл.";
+      row.blocked = false;
+      waitingForGesture = soundRows.some((item) => item.blocked && item.button.getAttribute("aria-pressed") === "true");
+    } catch (error) {
+      if (error && error.name === "NotAllowedError") {
+        row.blocked = true;
+        row.state.textContent = "Ждёт касания";
+        waitingForGesture = true;
+      } else {
+        row.state.textContent = "Недоступно";
+        row.button.setAttribute("aria-pressed", "false");
+        row.button.setAttribute("aria-label", "Включить звук " + (row.key === "forest" ? "леса" : "костра"));
+      }
+    }
+  }
+
+  function activatePendingSounds() {
+    if (!waitingForGesture) return;
+    soundRows.forEach((row) => {
+      if (row.blocked && row.button.getAttribute("aria-pressed") === "true") startSound(row);
+    });
+  }
+
+  function removeGestureListeners() {
+    document.removeEventListener("pointerdown", activatePendingSounds, true);
+    document.removeEventListener("keydown", activatePendingSounds, true);
+  }
+
+  document.addEventListener("pointerdown", activatePendingSounds, true);
+  document.addEventListener("keydown", activatePendingSounds, true);
 
   function closePanel() {
     panel.hidden = true;
@@ -59,43 +104,28 @@
   });
 
   soundRows.forEach((row) => {
-    const initialVolume = storedVolume(row.key, row.defaultVolume);
-    row.volume.value = String(initialVolume);
-    row.volumeLabel.textContent = initialVolume + "%";
-    row.audio.volume = initialVolume / 100;
+    row.volume.value = String(row.initialVolume);
+    row.volumeLabel.textContent = row.initialVolume + "%";
+    row.audio.volume = row.initialVolume / 100;
+    row.blocked = false;
 
     row.volume.addEventListener("input", () => {
       const value = Number(row.volume.value);
       row.audio.volume = value / 100;
       row.volumeLabel.textContent = value + "%";
-      try {
-        window.localStorage.setItem("storybook-volume-" + row.key, String(value));
-      } catch (error) {}
     });
 
-    row.button.addEventListener("click", async () => {
+    row.button.addEventListener("click", () => {
       const enable = row.button.getAttribute("aria-pressed") !== "true";
-      row.button.setAttribute("aria-pressed", String(enable));
-      row.button.setAttribute("aria-label", (enable ? "Выключить звук " : "Включить звук ") + (row.key === "forest" ? "леса" : "костра"));
-      row.state.textContent = enable ? "Вкл." : "Выкл.";
-
-      if (!enable) {
-        row.audio.pause();
-        return;
-      }
-
-      try {
-        await row.audio.play();
-        if (row.button.getAttribute("aria-pressed") !== "true") row.audio.pause();
-      } catch (error) {
-        row.button.setAttribute("aria-pressed", "false");
-        row.button.setAttribute("aria-label", "Включить звук " + (row.key === "forest" ? "леса" : "костра"));
-        row.state.textContent = "Недоступно";
-      }
+      setEnabled(row, enable);
     });
 
     row.audio.addEventListener("error", () => {
-      if (row.button.getAttribute("aria-pressed") === "true") row.state.textContent = "Недоступно";
+      row.state.textContent = "Недоступно";
+      row.blocked = false;
+      row.button.setAttribute("aria-pressed", "false");
     });
   });
+
+  soundRows.forEach((row) => startSound(row));
 })();
