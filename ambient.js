@@ -35,6 +35,7 @@
       (enabled ? "Выключить звук " : "Включить звук ") + (row.key === "forest" ? "леса" : "костра")
     );
     if (!enabled) {
+      row.blocked = false;
       row.audio.pause();
       row.state.textContent = "Выкл.";
     } else {
@@ -48,13 +49,22 @@
       row.state.textContent = "Вкл.";
       return;
     }
+    if (row.pendingStart) return;
+    row.pendingStart = true;
     try {
       await row.audio.play();
+      if (row.button.getAttribute("aria-pressed") !== "true") {
+        row.audio.pause();
+        row.state.textContent = "Выкл.";
+        return;
+      }
       row.state.textContent = "Вкл.";
       row.blocked = false;
       waitingForGesture = soundRows.some((item) => item.blocked && item.button.getAttribute("aria-pressed") === "true");
     } catch (error) {
-      if (error && error.name === "NotAllowedError") {
+      if (row.button.getAttribute("aria-pressed") !== "true") {
+        row.state.textContent = "Выкл.";
+      } else if (error && error.name === "NotAllowedError") {
         row.blocked = true;
         row.state.textContent = "Ждёт касания";
         waitingForGesture = true;
@@ -63,19 +73,15 @@
         row.button.setAttribute("aria-pressed", "false");
         row.button.setAttribute("aria-label", "Включить звук " + (row.key === "forest" ? "леса" : "костра"));
       }
+    } finally {
+      row.pendingStart = false;
     }
   }
 
   function activatePendingSounds() {
-    if (!waitingForGesture) return;
     soundRows.forEach((row) => {
       if (row.blocked && row.button.getAttribute("aria-pressed") === "true") startSound(row);
     });
-  }
-
-  function removeGestureListeners() {
-    document.removeEventListener("pointerdown", activatePendingSounds, true);
-    document.removeEventListener("keydown", activatePendingSounds, true);
   }
 
   document.addEventListener("pointerdown", activatePendingSounds, true);
@@ -108,6 +114,7 @@
     row.volumeLabel.textContent = row.initialVolume + "%";
     row.audio.volume = row.initialVolume / 100;
     row.blocked = false;
+    row.pendingStart = false;
 
     row.volume.addEventListener("input", () => {
       const value = Number(row.volume.value);

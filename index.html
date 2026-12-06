@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07170f">
   <meta name="description" content="Иллюстрированная сказка «Лисёнок, который боялся, что не получится».">
+  <link rel="preload" as="image" href="assets/forest/night-forest.png" fetchpriority="high">
+  <link rel="modulepreload" href="vendor/three/three.module.js">
   <title>Лисёнок — иллюстрированная сказка</title>
   <style>
     :root {
@@ -571,7 +573,7 @@
             <label class="sound-volume-label" for="fireVolume"><span>Громкость</span><span id="fireVolumeLabel">10%</span></label>
             <input class="sound-volume" id="fireVolume" type="range" min="0" max="100" step="1" value="10" aria-label="Громкость костра">
           </div>
-          <p class="sound-browser-note">Если браузер блокирует автозапуск, звук включится при первом касании страницы.</p>
+          <p class="sound-browser-note">Если браузер блокирует автозапуск, звуки включатся при первом касании страницы.</p>
           <p class="sound-credit">Лес: nille · public domain. Костёр: <a href="https://freesound.org/people/Glaneur%20de%20sons/sounds/29727/" target="_blank" rel="noopener noreferrer">Glaneur de sons · CC BY 3.0</a>.</p>
         </section>
       </div>
@@ -609,8 +611,8 @@
     </footer>
     <p class="sr-only" id="announcement" aria-live="polite"></p>
   </main>
-  <audio id="forestAudio" autoplay preload="none" playsinline loop src="assets/audio/night-forest.ogg" aria-hidden="true"></audio>
-  <audio id="fireAudio" autoplay preload="none" playsinline loop src="assets/audio/campfire.ogg" aria-hidden="true"></audio>
+  <audio id="forestAudio" preload="none" playsinline loop src="assets/audio/night-forest.ogg" aria-hidden="true"></audio>
+  <audio id="fireAudio" preload="none" playsinline loop src="assets/audio/campfire.ogg" aria-hidden="true"></audio>
 
   <script src="ambient.js"></script>
   <script type="module" src="forest.js"></script>
@@ -704,7 +706,8 @@
         var factor = mode === "single" ? 1 : 2;
         var availableWidth = Math.max(230, stage.clientWidth - (compact ? 12 : 54));
         var availableHeight = Math.max(250, stage.clientHeight - 14);
-        var height = Math.floor(Math.min(availableHeight, availableWidth / (PAGE_RATIO * factor)));
+        var heightLimit = mode === "double" && !compact ? availableHeight * 0.9 : availableHeight;
+        var height = Math.floor(Math.min(heightLimit, availableWidth / (PAGE_RATIO * factor)));
         var width = Math.floor(height * PAGE_RATIO * factor);
         return { width: width, height: height, mode: mode };
       }

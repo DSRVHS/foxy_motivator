@@ -7,7 +7,6 @@ import * as THREE from "./vendor/three/three.module.js";
   if (!canvas) return;
 
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const mobileQuery = window.matchMedia("(max-width: 760px), (pointer: coarse)");
   let reducedMotion = reducedMotionQuery.matches;
   let renderer;
   let frameId = 0;
@@ -75,7 +74,10 @@ import * as THREE from "./vendor/three/three.module.js";
   });
 
   function fitBackdrop() {
-    const distance = Math.abs(camera.position.z - backdrop.position.z);
+    const distance = 64;
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    backdrop.position.copy(camera.position).addScaledVector(direction, distance);
+    backdrop.quaternion.copy(camera.quaternion);
     const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
     const viewWidth = viewHeight * camera.aspect;
     const imageAspect = 16 / 9;
