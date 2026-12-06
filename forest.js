@@ -18,6 +18,7 @@ import * as THREE from "./vendor/three/three.module.js";
   let meteorActive = false;
   const animatedUniforms = [];
   const mistUniforms = [];
+  const responsiveLayouts = [];
   const random = Math.random;
 
   try {
@@ -46,6 +47,8 @@ import * as THREE from "./vendor/three/three.module.js";
   camera = new THREE.PerspectiveCamera(49, 1, 0.1, 240);
   camera.position.set(0, 5.2, 22);
   camera.lookAt(0, 1.7, -34);
+  camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+  camera.updateProjectionMatrix();
 
   scene.add(new THREE.HemisphereLight(0xb7c9b0, 0x07100b, 0.78));
 
@@ -138,6 +141,11 @@ import * as THREE from "./vendor/three/three.module.js";
       + Math.sin(z * 0.12 - x * 0.041) * 0.56
       + Math.cos(x * 0.043 + z * 0.074) * 0.38
       + hashNoise(x * 0.31, z * 0.27) * 0.2;
+  }
+
+  function viewHalfWidth(z) {
+    const distance = Math.abs(camera.position.z - z);
+    return distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
   }
 
   function createGround() {
@@ -297,7 +305,8 @@ import * as THREE from "./vendor/three/three.module.js";
   };
 
   function buildTreeGeometry(species, variant) {
-    const seed = seededRandom(841 + species * 211 + variant * 47);
+    const speciesSeed = species === "spruce" ? 1 : species === "pine" ? 2 : 3;
+    const seed = seededRandom(841 + speciesSeed * 211 + variant * 47);
     const builder = createBuilder();
     const { addFrustum, addEllipsoid } = builder;
     const baseColor = foliage[species];
@@ -484,11 +493,9 @@ import * as THREE from "./vendor/three/three.module.js";
         const species = speciesWeights[Math.floor(random() * speciesWeights.length)];
         const speciesIndex = speciesNames.indexOf(species);
         const variant = Math.floor(random() * 3);
-        const distance = camera.position.z - layer.z;
-        const halfWidth = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
         const side = random() < 0.5 ? -1 : 1;
         const edgeStart = layerIndex < 2 ? 0.44 : 0.68;
-        const x = side * halfWidth * (edgeStart + random() * (1.23 - edgeStart));
+        const screenX = side * (edgeStart + random() * (1.23 - edgeStart));
         const z = layer.z + (random() - 0.5) * (layerIndex < 2 ? 24 : 9);
         const height = layer.height[0] + random() * (layer.height[1] - layer.height[0]);
         const widthFactor = species === "birch" ? 0.72 + random() * 0.22 : 0.86 + random() * 0.2;
@@ -497,7 +504,7 @@ import * as THREE from "./vendor/three/three.module.js";
         const variation = 0.91 + random() * 0.2;
         tint.multiplyScalar(variation);
 
-        records[speciesIndex][variant].push({ x, z, height, widthFactor, yaw, tint });
+        records[speciesIndex][variant].push({ screenX, z, height, widthFactor, yaw, tint });
       }
     });
 
@@ -512,15 +519,20 @@ import * as THREE from "./vendor/three/three.module.js";
         mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
         mesh.frustumCulled = false;
         const dummy = new THREE.Object3D();
-        items.forEach((tree, index) => {
-          dummy.position.set(tree.x, groundHeight(tree.x, tree.z), tree.z);
-          dummy.rotation.set(0, tree.yaw, 0);
-          dummy.scale.set(tree.height * tree.widthFactor, tree.height, tree.height * tree.widthFactor);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(index, dummy.matrix);
-          mesh.setColorAt(index, tree.tint);
-        });
-        mesh.instanceMatrix.needsUpdate = true;
+        items.forEach((tree, index) => mesh.setColorAt(index, tree.tint));
+        const updateLayout = () => {
+          items.forEach((tree, index) => {
+            const x = tree.screenX * viewHalfWidth(tree.z);
+            dummy.position.set(x, groundHeight(x, tree.z), tree.z);
+            dummy.rotation.set(0, tree.yaw, 0);
+            dummy.scale.set(tree.height * tree.widthFactor, tree.height, tree.height * tree.widthFactor);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(index, dummy.matrix);
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+        };
+        responsiveLayouts.push(updateLayout);
+        updateLayout();
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         scene.add(mesh);
       });
@@ -570,23 +582,36 @@ import * as THREE from "./vendor/three/three.module.js";
     const fernMaterial = makeWindMaterial("fern");
     const fernCount = 104;
     const ferns = new THREE.InstancedMesh(fernGeometry, fernMaterial, fernCount);
+    const fernRecords = [];
     const dummy = new THREE.Object3D();
+
     for (let i = 0; i < fernCount; i += 1) {
       const side = random() < 0.5 ? -1 : 1;
-      const distance = 15 + random() * 62;
-      const halfWidth = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
-      const x = side * halfWidth * (0.56 + random() * 0.48);
+      const screenX = side * (0.56 + random() * 0.48);
       const z = 10 - random() * 84;
-      const scale = 1.1 + random() * 2.5;
-      dummy.position.set(x, groundHeight(x, z) + 0.02, z);
-      dummy.rotation.y = random() * Math.PI * 2;
-      dummy.scale.set(scale, scale, scale);
-      dummy.updateMatrix();
-      ferns.setMatrixAt(i, dummy.matrix);
-      ferns.setColorAt(i, new THREE.Color(0xb5c09b).multiplyScalar(0.84 + random() * 0.32));
+      fernRecords.push({
+        screenX,
+        z,
+        scale: 1.1 + random() * 2.5,
+        yaw: random() * Math.PI * 2,
+        tint: new THREE.Color(0xb5c09b).multiplyScalar(0.84 + random() * 0.32)
+      });
     }
-    ferns.instanceMatrix.needsUpdate = true;
-    if (ferns.instanceColor) ferns.instanceColor.needsUpdate = true;
+    const layoutFerns = () => {
+      fernRecords.forEach((fern, index) => {
+        const x = fern.screenX * viewHalfWidth(fern.z);
+        dummy.position.set(x, groundHeight(x, fern.z) + 0.02, fern.z);
+        dummy.rotation.set(0, fern.yaw, 0);
+        dummy.scale.set(fern.scale, fern.scale, fern.scale);
+        dummy.updateMatrix();
+        ferns.setMatrixAt(index, dummy.matrix);
+        ferns.setColorAt(index, fern.tint);
+      });
+      ferns.instanceMatrix.needsUpdate = true;
+      if (ferns.instanceColor) ferns.instanceColor.needsUpdate = true;
+    };
+    responsiveLayouts.push(layoutFerns);
+    layoutFerns();
     ferns.frustumCulled = false;
     scene.add(ferns);
 
@@ -598,22 +623,33 @@ import * as THREE from "./vendor/three/three.module.js";
     });
     const rockCount = 72;
     const rocks = new THREE.InstancedMesh(rockGeometry, rockMaterial, rockCount);
+    const rockRecords = [];
     for (let i = 0; i < rockCount; i += 1) {
       const side = random() < 0.5 ? -1 : 1;
-      const distance = 17 + random() * 62;
-      const halfWidth = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.aspect;
-      const x = side * halfWidth * (0.58 + random() * 0.48);
-      const z = 8 - random() * 94;
-      const scale = 0.16 + random() * 0.66;
-      dummy.position.set(x, groundHeight(x, z) - scale * 0.36, z);
-      dummy.rotation.set(random() * 0.4, random() * Math.PI * 2, random() * 0.4);
-      dummy.scale.set(scale * (0.8 + random() * 1.2), scale * 0.65, scale);
-      dummy.updateMatrix();
-      rocks.setMatrixAt(i, dummy.matrix);
-      rocks.setColorAt(i, new THREE.Color(0xa6b29f).multiplyScalar(0.65 + random() * 0.4));
+      rockRecords.push({
+        screenX: side * (0.58 + random() * 0.48),
+        z: 8 - random() * 94,
+        scale: 0.16 + random() * 0.66,
+        rotation: new THREE.Euler(random() * 0.4, random() * Math.PI * 2, random() * 0.4),
+        tint: new THREE.Color(0xa6b29f).multiplyScalar(0.65 + random() * 0.4),
+        stretch: 0.8 + random() * 1.2
+      });
     }
-    rocks.instanceMatrix.needsUpdate = true;
-    if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+    const layoutRocks = () => {
+      rockRecords.forEach((rock, index) => {
+        const x = rock.screenX * viewHalfWidth(rock.z);
+        dummy.position.set(x, groundHeight(x, rock.z) - rock.scale * 0.36, rock.z);
+        dummy.rotation.copy(rock.rotation);
+        dummy.scale.set(rock.scale * rock.stretch, rock.scale * 0.65, rock.scale);
+        dummy.updateMatrix();
+        rocks.setMatrixAt(index, dummy.matrix);
+        rocks.setColorAt(index, rock.tint);
+      });
+      rocks.instanceMatrix.needsUpdate = true;
+      if (rocks.instanceColor) rocks.instanceColor.needsUpdate = true;
+    };
+    responsiveLayouts.push(layoutRocks);
+    layoutRocks();
     rocks.frustumCulled = false;
     scene.add(rocks);
   }
@@ -860,6 +896,7 @@ import * as THREE from "./vendor/three/three.module.js";
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    responsiveLayouts.forEach((layout) => layout());
     if (reducedMotion) renderer.render(scene, camera);
   }
 
